@@ -518,6 +518,7 @@
       blastBtn.style.setProperty('--charge', String(pct));
       blastBtn.classList.toggle('has-charge', pct > 0);
       blastBtn.classList.toggle('is-ready', pct >= 100);
+      if (pct >= 100) blastBtn.classList.remove('is-denied');
       blastBtn.setAttribute('aria-label', pct >= 100 ? 'Blast wave ready — press Enter' : 'Blast wave — ' + pct + '% charged');
     }
   }
@@ -1259,6 +1260,9 @@
     });
     playfield.addEventListener('animationend', function (e) {
       if (e.target === playfield && e.animationName === 'fieldShake') playfield.classList.remove('is-shaking');
+    });
+    blastBtn.addEventListener('animationend', function (e) {
+      if (e.target === blastBtn && e.animationName === 'denied') blastBtn.classList.remove('is-denied');
     });
   }
 
