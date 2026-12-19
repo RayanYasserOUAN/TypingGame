@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#eaf7ff">
+  <meta name="description" content="Ratashooter — a free typing game. Type the words to blast them before they reach your hero.">
+  <title>Ratashooter — Typing Game</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%2325b3ee'/%3E%3Ccircle cx='24' cy='28' r='5' fill='%23fff'/%3E%3Ccircle cx='40' cy='28' r='5' fill='%23fff'/%3E%3Cpath d='M22 40c6 6 14 6 20 0' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Source+Code+Pro:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Artwork & icons -->
+  <svg class="svg-sprite" width="0" height="0" aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id="mochiBody" x1="80" y1="58" x2="80" y2="146" gradientUnits="userSpaceOnUse">
+        <stop stop-color="#FFBF4D"/><stop offset="1" stop-color="#F39A16"/>
+      </linearGradient>
+      <linearGradient id="mintBody" x1="80" y1="60" x2="80" y2="148" gradientUnits="userSpaceOnUse">
+        <stop stop-color="#5EEAD4"/><stop offset="1" stop-color="#14B8A6"/>
+      </linearGradient>
+      <linearGradient id="berryBody" x1="80" y1="60" x2="80" y2="148" gradientUnits="userSpaceOnUse">
+        <stop stop-color="#F9A8D4"/><stop offset="1" stop-color="#EC6BAE"/>
+      </linearGradient>
+    </defs>
+
+    <symbol id="hero-mochi" viewBox="0 0 160 160">
+      <ellipse cx="80" cy="150" rx="46" ry="6.5" fill="#15395B" opacity=".12"/>
+      <path d="M43 121C25 122 11 108 13 91c2-14 14-25 27-26-8 9-9 21-2 30 7 8 17 9 25 5z" fill="#F59E0B"/>
+      <path d="M17 101c0-10 6-19 15-24-3 7-2 15 3 21 3 4 8 7 13 7-12 4-24 2-31-4z" fill="#FFE8BF"/>
+      <path d="M47 61C38 45 38 26 50 18c13 5 24 18 28 35z" fill="#F7A928"/>
+      <path d="M113 61c9-16 9-35-3-43-13 5-24 18-28 35z" fill="#F7A928"/>
+      <path d="M51 51c-4-10-3-19 2-24 7 4 12 12 14 23z" fill="#FFD9CC"/>
+      <path d="M109 51c4-10 3-19-2-24-7 4-12 12-14 23z" fill="#FFD9CC"/>
+      <ellipse cx="80" cy="103" rx="47" ry="43" fill="url(#mochiBody)"/>
+      <ellipse cx="80" cy="119" rx="29" ry="23" fill="#FFF2DC"/>
+      <path d="M80 65l7 7-7 7-7-7z" fill="#FFE2A8"/>
+      <ellipse cx="59" cy="97" rx="9" ry="10" fill="#1D2B3A"/>
+      <ellipse cx="101" cy="97" rx="9" ry="10" fill="#1D2B3A"/>
+      <circle cx="56" cy="93" r="3.2" fill="#fff"/><circle cx="98" cy="93" r="3.2" fill="#fff"/>
+      <circle cx="62.5" cy="101" r="1.6" fill="#fff" opacity=".85"/><circle cx="104.5" cy="101" r="1.6" fill="#fff" opacity=".85"/>
+      <ellipse cx="44" cy="111" rx="7.5" ry="4.5" fill="#FFB39F" opacity=".8"/>
+      <ellipse cx="116" cy="111" rx="7.5" ry="4.5" fill="#FFB39F" opacity=".8"/>
+      <path d="M80 109c-2.6 4.6-8.8 4.8-11 .8M80 109c2.6 4.6 8.8 4.8 11 .8" fill="none" stroke="#5B3A29" stroke-width="2.6" stroke-linecap="round"/>
+      <ellipse cx="58" cy="141" rx="14" ry="8.5" fill="#F7A928"/>
+      <ellipse cx="102" cy="141" rx="14" ry="8.5" fill="#F7A928"/>
+      <ellipse cx="58" cy="143" rx="7.5" ry="3.2" fill="#FFE8BF"/>
+      <ellipse cx="102" cy="143" rx="7.5" ry="3.2" fill="#FFE8BF"/>
+    </symbol>
+
+    <symbol id="hero-mint" viewBox="0 0 160 160">
+      <ellipse cx="80" cy="150" rx="45" ry="6.5" fill="#15395B" opacity=".12"/>
+      <path d="M124 120c15 2 24-6 27-17-12 1-24 4-32 12z" fill="#0D9488"/>
+      <path d="M45 80c-6-12-2-20 6-22 5 6 8 13 9 20z" fill="#0D9488"/>
+      <path d="M59 64c-2-11 4-18 12-18 4 6 5 14 4 21z" fill="#14B8A6"/>
+      <path d="M80 66V44" stroke="#0F766E" stroke-width="4" stroke-linecap="round"/>
+      <path d="M80 50C76 38 65 32 53 35c3 11 13 18 27 15z" fill="#4ADE80"/>
+      <path d="M80 50c4-12 15-18 27-15-3 11-13 18-27 15z" fill="#34D399"/>
+      <ellipse cx="80" cy="106" rx="46" ry="43" fill="url(#mintBody)"/>
+      <ellipse cx="80" cy="122" rx="28" ry="22" fill="#E6FFFA"/>
+      <circle cx="45" cy="104" r="4" fill="#99F6E4" opacity=".8"/>
+      <circle cx="115" cy="110" r="5" fill="#99F6E4" opacity=".7"/>
+      <ellipse cx="59" cy="100" rx="9" ry="10" fill="#153243"/>
+      <ellipse cx="101" cy="100" rx="9" ry="10" fill="#153243"/>
+      <circle cx="56" cy="96" r="3.2" fill="#fff"/><circle cx="98" cy="96" r="3.2" fill="#fff"/>
+      <circle cx="62.5" cy="104" r="1.6" fill="#fff" opacity=".85"/><circle cx="104.5" cy="104" r="1.6" fill="#fff" opacity=".85"/>
+      <ellipse cx="44" cy="114" rx="7.5" ry="4.5" fill="#FFA3B5" opacity=".8"/>
+      <ellipse cx="116" cy="114" rx="7.5" ry="4.5" fill="#FFA3B5" opacity=".8"/>
+      <path d="M72 115c2.5 3.2 5.5 3.2 8 0 2.5 3.2 5.5 3.2 8 0" fill="none" stroke="#1F5C5A" stroke-width="2.6" stroke-linecap="round"/>
+      <ellipse cx="57" cy="143" rx="14" ry="8.5" fill="#0D9488"/>
+      <ellipse cx="103" cy="143" rx="14" ry="8.5" fill="#0D9488"/>
+      <ellipse cx="57" cy="145" rx="7.5" ry="3.2" fill="#A7F3D0"/>
+      <ellipse cx="103" cy="145" rx="7.5" ry="3.2" fill="#A7F3D0"/>
+    </symbol>
+
+    <symbol id="hero-berry" viewBox="0 0 160 160">
+      <ellipse cx="80" cy="150" rx="46" ry="6.5" fill="#15395B" opacity=".12"/>
+      <circle cx="133" cy="126" r="12" fill="#FFF7FB"/>
+      <path d="M55 69C43 49 40 18 55 10c15 8 22 33 24 54z" fill="#F472B6"/>
+      <path d="M105 69c12-20 15-51 0-59-15 8-22 33-24 54z" fill="#F472B6"/>
+      <path d="M58 59C50 44 48 24 56 19c8 5 12 22 14 37z" fill="#FFD1E6"/>
+      <path d="M102 59c8-15 10-35 2-40-8 5-12 22-14 37z" fill="#FFD1E6"/>
+      <g transform="translate(119 43) rotate(18)">
+        <path d="M0 0C-13-9-20-2-17 7-12 15-3 11 1 5z" fill="#FDE047"/>
+        <path d="M2 2C14-8 22-2 20 6 15 15 6 12 1 6z" fill="#FACC15"/>
+        <circle cx="1" cy="4" r="4.5" fill="#F59E0B"/>
+      </g>
+      <ellipse cx="80" cy="105" rx="46" ry="42" fill="url(#berryBody)"/>
+      <ellipse cx="80" cy="121" rx="28" ry="22" fill="#FFF0F7"/>
+      <ellipse cx="59" cy="99" rx="8.5" ry="9.5" fill="#3A1C33"/>
+      <ellipse cx="101" cy="99" rx="8.5" ry="9.5" fill="#3A1C33"/>
+      <circle cx="56" cy="95.5" r="3" fill="#fff"/><circle cx="98" cy="95.5" r="3" fill="#fff"/>
+      <circle cx="62" cy="103" r="1.5" fill="#fff" opacity=".85"/><circle cx="104" cy="103" r="1.5" fill="#fff" opacity=".85"/>
+      <path d="M49 95l-4-3M111 95l4-3" stroke="#3A1C33" stroke-width="2.2" stroke-linecap="round"/>
+      <ellipse cx="44" cy="113" rx="7.5" ry="4.5" fill="#FF8FB8" opacity=".85"/>
+      <ellipse cx="116" cy="113" rx="7.5" ry="4.5" fill="#FF8FB8" opacity=".85"/>
+      <path d="M76.5 112c2.2-2.2 4.8-2.2 7 0-1.6 2.8-5.4 2.8-7 0z" fill="#D9568A"/>
+      <path d="M80 115c-2.6 4-8 4.4-10.5 1M80 115c2.6 4 8 4.4 10.5 1" fill="none" stroke="#8A2C5C" stroke-width="2.5" stroke-linecap="round"/>
+      <ellipse cx="58" cy="141" rx="14" ry="8.5" fill="#EC6BAE"/>
+      <ellipse cx="102" cy="141" rx="14" ry="8.5" fill="#EC6BAE"/>
+      <ellipse cx="58" cy="143" rx="7.5" ry="3.2" fill="#FFE0F0"/>
+      <ellipse cx="102" cy="143" rx="7.5" ry="3.2" fill="#FFE0F0"/>
+    </symbol>
+
+    <symbol id="icon-sound-on" viewBox="0 0 24 24">
+      <path d="M4 9.2v5.6h3.6l4.8 3.9V5.3L7.6 9.2H4z" fill="currentColor"/>
+      <path d="M15.4 8.6a4.8 4.8 0 010 6.8M18.3 6a8.6 8.6 0 010 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="icon-sound-off" viewBox="0 0 24 24">
+      <path d="M4 9.2v5.6h3.6l4.8 3.9V5.3L7.6 9.2H4z" fill="currentColor"/>
+      <path d="M16 9.5l5 5M21 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="icon-restart" viewBox="0 0 24 24">
+      <path d="M19 8.2A8.2 8.2 0 105.4 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M19.5 4.4v4.4h-4.4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="icon-pause" viewBox="0 0 24 24">
+      <rect x="6" y="4.5" width="4.2" height="15" rx="1.6" fill="currentColor"/>
+      <rect x="13.8" y="4.5" width="4.2" height="15" rx="1.6" fill="currentColor"/>
+    </symbol>
+    <symbol id="icon-play" viewBox="0 0 24 24">
+      <path d="M7.5 4.6l11.2 7.4-11.2 7.4z" fill="currentColor"/>
+    </symbol>
+    <symbol id="icon-blast" viewBox="0 0 24 24">
+      <path d="M12 2.6l1.9 5.2 4.8-2.5-2.5 4.8 5.2 1.9-5.2 1.9 2.5 4.8-4.8-2.5-1.9 5.2-1.9-5.2-4.8 2.5 2.5-4.8-5.2-1.9 5.2-1.9-2.5-4.8 4.8 2.5z" fill="currentColor"/>
+      <circle cx="12" cy="12" r="2.6" fill="#fff"/>
+    </symbol>
+    <symbol id="icon-bolt" viewBox="0 0 24 24">
+      <path d="M13.2 2.2L4.8 13.6h5.6l-1.2 8.2 8.8-12h-5.8z" fill="currentColor"/>
+    </symbol>
+    <symbol id="icon-target" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="2.2"/>
+      <circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="2.2"/>
+      <circle cx="12" cy="12" r="1.5" fill="currentColor"/>
+    </symbol>
+  </svg>
+
+  <div class="backdrop" aria-hidden="true">
+    <span class="glow glow-one"></span>
+    <span class="glow glow-two"></span>
+    <span class="float-key key-a">A</span>
+    <span class="float-key key-s">S</span>
+    <span class="float-key key-d">D</span>
+    <span class="float-key key-f">F</span>
+    <span class="spark spark-1"></span>
+    <span class="spark spark-2"></span>
+    <span class="spark spark-3"></span>
+    <span class="spark spark-4"></span>
+  </div>
+
+  <main class="game-shell" id="gameShell" data-screen="intro">
+    <div class="shell-stars" aria-hidden="true"></div>
+
+    <button class="sound-toggle icon-btn" id="soundBtn" type="button" aria-label="Mute sound" title="Sound on/off">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><use id="soundIconUse" href="#icon-sound-on"></use></svg>
+    </button>
+
+    <!-- ───────────── Intro ───────────── -->
+    <section class="screen intro-screen" id="introScreen" aria-labelledby="gameTitle">
+      <div class="intro-inner">
+        <div class="intro-heading">
+          <span class="eyebrow"><i></i> Typing arcade <i></i></span>
+          <h1 class="game-title" id="gameTitle">Ratashooter</h1>
+          <p class="tagline">Don’t let the words reach your hero.<br>Type to destroy them!</p>
+        </div>
+
+        <div class="hero-picker" id="heroPicker" role="radiogroup" aria-label="Choose your hero">
+          <button class="hero-choice is-selected" type="button" role="radio" aria-checked="true" data-hero="mochi" aria-label="Mochi the fox">
+            <span class="hero-bubble hero-bubble-mochi">
+              <svg viewBox="0 0 160 160" aria-hidden="true"><use href="#hero-mochi"></use></svg>
+            </span>
+            <span class="hero-name">Mochi</span>
+          </button>
+          <button class="hero-choice" type="button" role="radio" aria-checked="false" data-hero="mint" aria-label="Mint the sprout dino" tabindex="-1">
+            <span class="hero-bubble hero-bubble-mint">
+              <svg viewBox="0 0 160 160" aria-hidden="true"><use href="#hero-mint"></use></svg>
+            </span>
+            <span class="hero-name">Mint</span>
+          </button>
+          <button class="hero-choice" type="button" role="radio" aria-checked="false" data-hero="berry" aria-label="Berry the bunny" tabindex="-1">
+            <span class="hero-bubble hero-bubble-berry">
+              <svg viewBox="0 0 160 160" aria-hidden="true"><use href="#hero-berry"></use></svg>
+            </span>
+            <span class="hero-name">Berry</span>
+          </button>
+        </div>
+
+        <label class="select-field">
+          <span class="field-label">Difficulty</span>
+          <span class="select-wrap">
+            <select id="difficultySelect" aria-label="Difficulty">
+              <option value="easy">Easy</option>
+              <option value="normal" selected>Classic</option>
+              <option value="hard">Expert</option>
+            </select>
+            <svg class="select-chevron" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 7.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </span>
+        </label>
+
+        <button class="btn btn-primary play-btn" id="playBtn" type="button">Play</button>
+
+        <ul class="quick-tips" aria-label="How to play">
+          <li><span class="tip-dot tip-blue"></span>Type to shoot</li>
+          <li><span class="tip-dot tip-gold"></span>Gold = 4× points</li>
+          <li><span class="tip-dot tip-purple"></span><kbd>Enter</kbd> = blast</li>
+        </ul>
+      </div>
+      <p class="intro-foot" id="introFoot">12 levels · Endless mode after</p>
+    </section>
+
+    <!-- ───────────── Play ───────────── -->
+    <section class="screen play-screen" id="playScreen" aria-label="Ratashooter game field" hidden>
+      <header class="top-hud">
+        <div class="level-chip">
+          <span class="level-badge" id="levelBadge">LV 1</span>
+          <span class="level-name" id="levelName">First Steps</span>
+        </div>
+        <div class="level-progress" title="Words cleared this level">
+          <div class="progress-track" role="progressbar" aria-label="Level progress" aria-valuemin="0" aria-valuemax="10" aria-valuenow="0" id="progressTrack"><i id="progressFill"></i></div>
+          <span class="progress-text" id="progressText">0/10</span>
+        </div>
+      </header>
+
+      <div class="playfield" id="playfield">
+        <div class="field-glow" aria-hidden="true"></div>
+        <div class="words-layer" id="wordsLayer" aria-hidden="true"></div>
+        <div class="target-beam" id="targetBeam" aria-hidden="true"></div>
+
+        <div class="hero-wrap" id="heroWrap" aria-hidden="true">
+          <div class="hero-aura"></div>
+          <div class="hero-art" id="heroArt">
+            <svg viewBox="0 0 160 160"><use href="#hero-mochi"></use></svg>
+          </div>
+          <div class="muzzle-flash"></div>
+        </div>
+
+        <div class="fx-layer" id="fxLayer" aria-hidden="true"></div>
+
+        <div class="countdown-overlay" id="countdownOverlay" hidden>
+          <span class="countdown-number" id="countdownText">3</span>
+        </div>
+
+        <div class="banner-overlay" id="levelBanner" hidden>
+          <div class="banner-card">
+            <span class="banner-kicker" id="bannerKicker">Level complete</span>
+            <h2 class="banner-title" id="bannerTitle">Next up: Level 2</h2>
+            <p class="banner-sub" id="bannerSub">Getting Going</p>
+            <div class="banner-timer"><i id="bannerTimerFill"></i></div>
+          </div>
+        </div>
+
+        <div class="pause-overlay" id="pauseOverlay" hidden>
+          <div class="pause-card" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
+            <div class="pause-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#icon-pause"></use></svg></div>
+            <h2 id="pauseTitle">Paused</h2>
+            <p>Take a breath. Your words will wait.</p>
+            <div class="pause-actions">
+              <button class="btn btn-primary btn-small" id="resumeBtn" type="button">Resume</button>
+              <button class="btn btn-ghost btn-small" id="pauseRestartBtn" type="button">Restart</button>
+            </div>
+            <p class="pause-hint"><kbd>Esc</kbd> to resume</p>
+          </div>
+        </div>
+      </div>
+
+      <footer class="hud-bar">
+        <button class="hud-btn blast-btn" id="blastBtn" type="button" aria-label="Blast wave — 0% charged" title="Blast wave (Enter)">
+          <span class="blast-surface">
+            <svg class="blast-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-blast"></use></svg>
+            <span class="blast-meta">
+              <span class="blast-label">Blast</span>
+              <span class="blast-key">Enter</span>
+            </span>
+          </span>
+        </button>
+
+        <div class="score-box" aria-label="Score">
+          <span class="score-label">Score</span>
+          <span class="score-value" id="scoreText">0000000</span>
+        </div>
+
+        <div class="hud-actions">
+          <button class="hud-btn square-btn" id="restartBtn" type="button" aria-label="Restart game" title="Restart">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-restart"></use></svg>
+          </button>
+          <button class="hud-btn square-btn" id="pauseBtn" type="button" aria-label="Pause game" title="Pause (Esc)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><use id="pauseIconUse" href="#icon-pause"></use></svg>
+          </button>
+        </div>
+      </footer>
+    </section>
+
+    <!-- ───────────── Game over ───────────── -->
+    <section class="screen over-screen" id="overScreen" aria-labelledby="overTitle" hidden>
+      <div class="over-inner">
+        <div class="over-hero" id="overHero" aria-hidden="true">
+          <svg viewBox="0 0 160 160"><use href="#hero-mochi"></use></svg>
+        </div>
+        <h2 class="over-title" id="overTitle">Game over</h2>
+        <p class="over-sub" id="overSub">Level 1 · 0 words cleared</p>
+
+        <p class="final-score"><span id="finalScore">0</span> <span class="final-score-unit">points</span></p>
+        <p class="final-streak" id="finalStreak">Accuracy streak: 0 words</p>
+        <p class="final-bonus" id="finalBonus" hidden></p>
+
+        <div class="stat-cards">
+          <article class="stat-card speed-card">
+            <header class="stat-head">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-bolt"></use></svg>
+              <span>Speed</span>
+            </header>
+            <div class="stat-body">
+              <p class="stat-value"><span id="finalCpm">0</span><small>cpm</small></p>
+              <p class="stat-note" id="speedNote">Keep typing to set a record</p>
+            </div>
+          </article>
+          <article class="stat-card accuracy-card">
+            <header class="stat-head">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-target"></use></svg>
+              <span>Accuracy</span>
+            </header>
+            <div class="stat-body">
+              <p class="stat-value"><span id="finalAccuracy">100</span><small>%</small></p>
+              <p class="stat-note" id="accuracyNote">Nice and precise</p>
+            </div>
+          </article>
+        </div>
+
+        <div class="over-actions">
+          <button class="btn btn-primary play-again-btn" id="endlessBtn" type="button" hidden>Endless mode</button>
+          <button class="btn btn-primary play-again-btn" id="playAgainBtn" type="button">Play again</button>
+        </div>
+        <button class="text-link" id="changeHeroBtn" type="button">Change hero &amp; difficulty</button>
+      </div>
+    </section>
+
+    <p class="sr-only" id="a11yStatus" role="status" aria-live="polite"></p>
+  </main>
+
+  <input class="type-capture" id="typeCapture" type="text" inputmode="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-label="Typing input" tabindex="-1">
+
+  <noscript>
+    <p class="noscript">Ratashooter needs JavaScript to run. Please enable it and reload the page.</p>
+  </noscript>
+
+  <script src="words.js"></script>
+  <script src="audio.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
