@@ -4,6 +4,8 @@ An original, dependency-free browser recreation of Ratatype's **Ratashooter** ty
 
 Built with plain HTML, CSS, and JavaScript. No build step, no frameworks, no external assets beyond an optional Google Font.
 
+**Live:** https://typinggame-indol-alpha.vercel.app/
+
 ## Play
 
 Open `index.html` in a browser, or serve the folder locally:
