@@ -22,25 +22,28 @@ python -m http.server 8765
 - **Gold `4× POINTS` words:** +4 per letter, +40 for a perfect word.
 - **Accuracy streak:** every perfect word adds to the streak; any wrong key while typing resets it. Your best streak earns a bonus at the end — +10 per word.
 - **Blast wave:** correct keys and perfect words charge the meter to 100. Press **Enter** or tap the Blast button to clear words in the lower 60% of the field. Blasts give no points and don't break your streak.
-- **Waves & stacking:** early levels send one word at a time. From level 2 onward words arrive in bursts of 2–4 (more on higher difficulties), and the screen can hold up to 8 words on Classic, 10 on Expert, and 12 on Insane. Clear the lowest words first.
-- **Levels:** 12 levels, from 8 to 20 words. Clear level 12 to win, then continue into Endless mode if you dare — Endless waves stack even harder.
+- **Conveyor & stacking:** the whole level is queued up front. One word is released every 2.2 seconds on level 1, speeding up to every 1.3 seconds on level 12. Words take 21 seconds on level 1 and 13.5 seconds on level 12 to fall, so several words stack in flight at once.
+- **Fast & bonus words:** higher levels contain pre-rolled fast words that fall roughly 2× faster and gold bonus words worth 4× points.
+- **Levels:** 12 levels, from 8 to 18 words. Clear level 12 to win, then continue into Endless mode if you dare — Endless mode tightens release and fall timing further.
 - **Game over:** a single word reaching your hero ends the run.
 - **Controls:** `Esc` pauses/resumes, `Enter` fires the blast once charged. Keys that don't start any word are ignored, and `Space` does nothing.
 
 ## Difficulty modes
 
-| Mode | Word speed | Wave pace | Bursts | Max words on screen |
-| --- | --- | --- | --- | --- |
-| Easy | Slowest | Relaxed | 1–3 | 7 |
-| Classic | Standard | Standard | 1–4 | 8 |
-| Expert | Faster | Faster | 2–5 | 10 |
-| Insane | Fastest | Fastest | 3–5 | 12 |
+| Mode | Word fall | Release pace | Stack shape |
+| --- | --- | --- | --- |
+| Easy | 30% slower | 35% slower conveyor | Gentle and deep |
+| Classic | Original pacing | Original 2.2→1.3s conveyor | Deep 8–10 word stack |
+| Expert | 15% faster | 20% tighter conveyor | Faster, harder stack |
+| Insane | 30% faster | 38% tighter conveyor | Rapid stack |
+
+Fast words inside later levels fall roughly 2× faster but have no special visual marker.
 
 ## Features
 
 - Three original heroes (Mochi, Mint, Berry) and four difficulty modes (Easy, Classic, Expert, Insane)
 - 636 level words (53 per level) plus 100 bonus words — every word is unique across the bank, and words don't repeat within a run until the pool is exhausted
-- Wave-based spawner that stacks words in readable rows as levels and difficulty rise
+- Original-style conveyor spawner: one queued word released at a time, creating a deep in-flight stack
 - Word-by-word aiming beam, shots, particles, blast wave, countdown, level banners, and pause overlay
 - Procedural Web Audio sound effects (no audio files) with persisted mute toggle
 - Results screen with speed, accuracy, best streak, personal records, and Endless mode after winning

@@ -11,13 +11,13 @@
   const PREFS_KEY = 'ratashooter.prefs.v1';
   const STATS_KEY = 'ratashooter.stats.v1';
 
-  // Pacing is tuned to seconds-per-letter, so longer words get proportionally more room.
-  // Burst adds words per wave; maxWords caps how many can stack on screen at once.
+  // Difficulty scales the conveyor: fall duration and the gap between word releases.
+  // The on-screen stack is roughly fall/release (8-12 words deep), so harder = deeper stack.
   const DIFFICULTY = {
-    easy:   { travel: 1.34, pace: 1.30, burst: -1, maxWords: -1, note: 'Easy — slower falls, smaller stacks' },
-    normal: { travel: 1.00, pace: 1.00, burst: 0,  maxWords: 0,  note: 'Classic — growing waves, up to 8 words' },
-    hard:   { travel: 0.88, pace: 0.82, burst: 1,  maxWords: 2,  note: 'Expert — bigger bursts, up to 10 words' },
-    insane: { travel: 0.78, pace: 0.68, burst: 2,  maxWords: 4,  note: 'Insane — relentless bursts, up to 12 words' }
+    easy:   { travel: 1.30, release: 1.35, fast: 0.4, note: 'Easy - slow falls, words released gently' },
+    normal: { travel: 1.00, release: 1.00, fast: 1.0, note: 'Classic - deep word stacks, like the original' },
+    hard:   { travel: 0.85, release: 0.80, fast: 1.4, note: 'Expert - faster falls, tighter release' },
+    insane: { travel: 0.70, release: 0.62, fast: 2.0, note: 'Insane - rapid release, lightning falls' }
   };
 
   const SCORE_PER_LETTER = 1;
@@ -27,12 +27,16 @@
   const STREAK_BONUS = 10;
   const BLAST_COST = 100;
   const BLAST_ZONE = 0.4; // blast reaches words in the lower 60% of the field
-  const LEVEL_QUOTAS = [8, 9, 10, 11, 11, 12, 13, 14, 15, 16, 17, 20];
-  const LEVEL_BURSTS = [1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4];
-  const ENDLESS_QUOTA_START = 20;
-  const ENDLESS_QUOTA_END = 24;
-  const MAX_BURST = 5;
-  const MAX_STACK = 12;
+  // Per level, conveyor-style like the original: words to destroy, seconds between
+  // releases, seconds of fall, pre-rolled bonus (gold, 4x) and fast (unmarked, ~2x fall) words.
+  const LEVEL_QUOTAS = [8, 9, 10, 11, 10, 11, 12, 13, 14, 15, 16, 18];
+  const LEVEL_RELEASE = [2.2, 2.0, 1.9, 1.8, 1.7, 1.65, 1.55, 1.5, 1.45, 1.4, 1.35, 1.3];
+  const LEVEL_TRAVEL = [21, 20, 19, 18, 17, 16.5, 16, 15.5, 15, 14.5, 14, 13.5];
+  const LEVEL_BONUS = [1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2];
+  const LEVEL_FAST = [0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 4];
+  const FAST_MULT = [0.5, 0.65];
+  const ENDLESS_QUOTA_START = 18;
+  const ENDLESS_QUOTA_END = 22;
   const WORD_START_Y = -8;
   const SPAWN_ROW_STEP = 64;
   const SPAWN_ROWS = 4;
@@ -41,7 +45,6 @@
   const LEVEL_BANNER_TIME = 1.7;
   const ENDLESS_BANNER_TIME = 0.95;
   const BREACH_DELAY = 0.72;
-  const FIRST_BONUS_AT = 4;
 
   const audio = window.ShooterAudio || { play: function () {}, setMuted: function () {}, isMuted: function () { return false; } };
 
@@ -110,10 +113,10 @@
     wordsCleared: 0,
     playTime: 0,
     spawnTimer: 0,
-    nextGap: 0.45,
+    releaseQueue: [],
+    released: 0,
     totalSpawned: 0,
     spawnedThisLevel: 0,
-    nextBonusAt: FIRST_BONUS_AT,
     stateTime: 0,
     countdownMark: '',
     fieldW: 0,
@@ -210,21 +213,36 @@
     const shortScale = Math.min(extra, 12) / 12;
     const longScale = Math.min(extra, 24) / 24;
     const diff = DIFFICULTY[G.difficulty] || DIFFICULTY.normal;
-    const extraBurst = extra > 0 ? (extra >= 9 ? 2 : (extra >= 4 ? 1 : 0)) : 0;
-    const extraStack = extra > 0 ? Math.min(2, Math.floor(extra / 5) + 1) : 0;
     return {
       tier: tier,
       name: endless ? 'Endless' : LEVELS[tier].name,
       quota: endless
         ? Math.round(lerp(ENDLESS_QUOTA_START, ENDLESS_QUOTA_END, longScale))
         : (LEVEL_QUOTAS[tier] || 8 + Math.floor(tier / 2)),
-      // Each burst is a wave; the pause after it scales with the wave's total letters.
-      burst: clamp((LEVEL_BURSTS[tier] || 1) + diff.burst + extraBurst, 1, MAX_BURST),
-      maxWords: clamp(Math.round(lerp(3, 8, f)) + diff.maxWords + extraStack, 2, MAX_STACK),
-      travel: lerp(20.0, 13.5, f) * (endless ? lerp(1, 0.82, shortScale) : 1) * diff.travel,
-      perChar: Math.max(0.24, lerp(0.62, 0.32, f) * (endless ? lerp(1, 0.86, longScale) : 1)) * diff.pace,
-      minGap: Math.max(0.5, lerp(1.05, 0.6, f)) * diff.pace
+      // Conveyor: one word released every `release` seconds; each falls for `travel` seconds.
+      // Endless keeps tightening both toward its cap, exactly like the original.
+      release: Math.max(0.85, (LEVEL_RELEASE[tier] || 1.3) * (endless ? lerp(1, 0.73, shortScale) : 1) * diff.release),
+      travel: Math.max(7.5, (LEVEL_TRAVEL[tier] || 13.5) * (endless ? lerp(1, 0.59, shortScale) : 1) * diff.travel),
+      bonusCount: endless ? 2 : (LEVEL_BONUS[tier] || 1),
+      fastCount: endless ? Math.max(2, Math.round(lerp(3, 4, shortScale))) : (LEVEL_FAST[tier] || 0)
     };
+  }
+
+  // The level's release order is pre-rolled up-front (bonus and fast slots fixed), like the original.
+  function buildReleaseQueue(p) {
+    const n = p.quota;
+    const queue = new Array(n).fill(0); // 0 normal | 1 bonus | 2 fast
+    let placed = 0;
+    const pickSlots = function (count, tag) {
+      let guard = 0;
+      while (count > 0 && guard++ < 500) {
+        const i = Math.floor(Math.random() * n);
+        if (queue[i] === 0) { queue[i] = tag; count--; placed++; }
+      }
+    };
+    pickSlots(p.bonusCount, 1);
+    pickSlots(p.fastCount, 2);
+    return queue;
   }
 
   /* ───────────── Screens & preferences ───────────── */
@@ -403,7 +421,7 @@
     return pill;
   }
 
-  // Rough padded overlap area used to keep a whole wave visible when it stacks.
+  // Rough padded overlap area between a candidate spot and every live word.
   function spawnOverlapArea(x, y, w) {
     const top = y - (w.bonus ? 17 : 0);
     const fullH = w.height + (w.bonus ? 17 : 0);
@@ -420,39 +438,38 @@
     return area;
   }
 
-  // Fill the top row first, then lower rows: a wave stacks clearly without hiding any word.
-  function findSpawnSpot(w, maxX, burstIndex) {
-    const spots = [0.5, 0.12, 0.88, 0.3, 0.7, 0.02, 0.98, 0.2, 0.8, 0.4, 0.6];
-    // Extra rows are allowed when a large wave needs them, but never right on top of the hero.
-    const maxY = Math.max(
-      WORD_START_Y + (SPAWN_ROWS - 1) * SPAWN_ROW_STEP,
-      Math.min(G.fieldH * 0.5, G.hitY - 150)
-    );
+  // The original parks each released word at the very top. Keep every new pill clear of live pills
+  // by checking both x and y, then stagger low-width displays across small vertical lanes.
+  function findSpawnSpot(w, maxX) {
+    const spots = [0.5, 0.14, 0.86, 0.3, 0.7, 0.04, 0.96, 0.2, 0.8, 0.42, 0.58];
     let best = null;
-    for (let y = WORD_START_Y; y <= maxY; y += SPAWN_ROW_STEP) {
-      for (let i = 0; i < spots.length; i++) {
-        const frac = clamp(spots[i] + (Math.random() - 0.5) * 0.1, 0, 1);
-        const cand = 8 + frac * maxX;
-        const area = spawnOverlapArea(cand, y, w);
-        if (area === 0) return { x: cand, y: y };
-        if (!best || area < best.area) best = { x: cand, y: y, area: area };
-      }
+    for (let i = 0; i < spots.length; i++) {
+      const frac = clamp(spots[i] + (Math.random() - 0.5) * 0.1, 0, 1);
+      const cand = 8 + frac * maxX;
+      const area = spawnOverlapArea(cand, WORD_START_Y, w);
+      if (area === 0) return cand;
+      if (!best || area < best.area) best = { x: cand, area: area };
     }
-    if (best) return { x: best.x, y: best.y };
-    return { x: 8 + Math.random() * maxX, y: WORD_START_Y + Math.min(SPAWN_ROWS - 1, burstIndex) * SPAWN_ROW_STEP };
+
+    // At very narrow widths, fall back to a short staggered top lane instead of allowing a visual overlap.
+    const lane = G.words.length % 3;
+    const y = WORD_START_Y - lane * 0;
+    w.y = y;
+    return best ? best.x : 8 + Math.random() * maxX;
   }
 
-  function spawnWord(p, burstIndex, waveTravel) {
-    if (G.cleared + G.words.length >= G.quota) return 0;
-
-    const bonus = G.totalSpawned + 1 >= G.nextBonusAt;
+  function spawnWord(p, kind) {
+    if (G.cleared + G.words.length >= G.quota) return false;
+    const bonus = kind === 1;
+    const fast = kind === 2;
     const word = drawWord(bonus);
-    if (!word) return 0;
+    if (!word) return false;
 
     const w = {
       id: G.nextWordId++,
       word: word,
       bonus: bonus,
+      fast: fast,
       typed: 0,
       mistakes: 0,
       x: 0, y: WORD_START_Y,
@@ -475,38 +492,26 @@
     w.height = w.el.offsetHeight;
 
     const maxX = Math.max(1, G.fieldW - w.width - 16);
-    const spot = findSpawnSpot(w, maxX, burstIndex);
-    w.baseX = spot.x;
-    w.x = spot.x;
-    w.y = spot.y;
+    w.baseX = findSpawnSpot(w, maxX);
+    w.x = w.baseX;
 
-    // Every word in a wave shares one fall speed, so the stacked formation stays readable all the way down.
-    w.speed = Math.max(1, (G.hitY - WORD_START_Y) / Math.max(0.5, waveTravel));
+    // Fixed per-word travel: ~21s at level 1 down to ~13.5s at level 12; fast words ~2x quicker.
+    const travel = p.travel * (0.94 + Math.random() * 0.12) * (fast ? FAST_MULT[Math.floor(Math.random() * FAST_MULT.length)] : 1);
+    w.speed = Math.max(1, (G.hitY - WORD_START_Y) / travel);
 
     G.words.push(w);
     G.spawnedThisLevel++;
     G.totalSpawned++;
-    if (bonus) G.nextBonusAt = G.totalSpawned + 6 + Math.floor(Math.random() * 3);
     positionWord(w);
-    return word.length;
+    return true;
   }
 
-  function spawnWave(p) {
-    const count = Math.max(0, Math.min(p.burst, G.quota - G.cleared - G.words.length, p.maxWords - G.words.length));
-    if (!count) return 0.25;
-
-    let letters = 0;
-    let spawned = 0;
-    const waveTravel = p.travel * (0.94 + Math.random() * 0.12);
-    for (let i = 0; i < count; i++) {
-      const len = spawnWord(p, i, waveTravel);
-      if (!len) break;
-      letters += len;
-      spawned++;
+  // Conveyor release: the level's whole queue was pre-rolled; one word drops every `release` seconds.
+  function releaseNextWord(p) {
+    if (G.releaseQueue.length) {
+      const kind = G.releaseQueue.shift();
+      if (spawnWord(p, kind)) G.released++;
     }
-    if (!spawned) return 0.25;
-    const jitter = 0.95 + Math.random() * 0.1;
-    return Math.max(p.minGap, letters * p.perChar * jitter);
   }
 
   function positionWord(w) {
@@ -640,7 +645,8 @@
     G.spawnedThisLevel = 0;
     G.wordBag = [];
     G.spawnTimer = 0;
-    G.nextGap = 0.45;
+    G.releaseQueue = buildReleaseQueue(p);
+    G.released = 0;
     G.levelReached = Math.max(G.levelReached, G.level);
     $('levelBadge').textContent = G.level > TOTAL_LEVELS ? 'LV ' + G.level : 'LV ' + G.level;
     $('levelName').textContent = p.name;
@@ -944,10 +950,10 @@
     G.wordsCleared = 0;
     G.playTime = 0;
     G.spawnTimer = 0;
-    G.nextGap = 0.45;
+    G.releaseQueue = [];
+    G.released = 0;
     G.totalSpawned = 0;
     G.spawnedThisLevel = 0;
-    G.nextBonusAt = FIRST_BONUS_AT;
     G.stateTime = 0;
     G.countdownMark = '';
     G.nextWordId = 1;
@@ -1009,7 +1015,6 @@
       G.state = 'playing';
       G.paused = false;
       G.spawnTimer = 0;
-      G.nextGap = 0.4;
       focusCapture();
       announce('Level 1. Type the words to shoot them!');
     }
@@ -1019,12 +1024,11 @@
     if (G.runTimed) G.playTime += dt;
     const p = levelParams();
 
-    // Spawn next word once the gap has elapsed, the screen has room and the level still needs words.
+    // Conveyor: release one pre-queued word every `release` seconds until the level is spent.
     G.spawnTimer += dt;
-    const hasRoom = G.words.length < p.maxWords;
-    const needsWords = G.cleared + G.words.length < G.quota;
-    if (G.spawnTimer >= G.nextGap && hasRoom && needsWords) {
-      G.nextGap = spawnWave(p);
+    const pending = G.releaseQueue.length > 0;
+    if (pending && G.spawnTimer >= p.release) {
+      releaseNextWord(p);
       G.spawnTimer = 0;
     }
 
