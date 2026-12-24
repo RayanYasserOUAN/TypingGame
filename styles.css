@@ -218,6 +218,7 @@ kbd {
 
 .select-field { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 25px; }
 .field-label { font-size: 10.5px; font-weight: 800; letter-spacing: 1.7px; text-transform: uppercase; color: #7a9ab2; }
+.difficulty-note { max-width: 300px; font-size: 11.5px; font-weight: 700; line-height: 1.35; color: #7a99b1; text-align: center; }
 .select-wrap { position: relative; display: block; }
 .select-wrap select {
   -webkit-appearance: none; appearance: none;

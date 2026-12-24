@@ -12,10 +12,12 @@
   const STATS_KEY = 'ratashooter.stats.v1';
 
   // Pacing is tuned to seconds-per-letter, so longer words get proportionally more room.
+  // Burst adds words per wave; maxWords caps how many can stack on screen at once.
   const DIFFICULTY = {
-    easy:   { travel: 1.28, pace: 1.22, maxWords: -1 },
-    normal: { travel: 1.00, pace: 1.00, maxWords: 0 },
-    hard:   { travel: 0.84, pace: 0.84, maxWords: 1 }
+    easy:   { travel: 1.34, pace: 1.30, burst: -1, maxWords: -1, note: 'Easy — slower falls, smaller stacks' },
+    normal: { travel: 1.00, pace: 1.00, burst: 0,  maxWords: 0,  note: 'Classic — growing waves, up to 8 words' },
+    hard:   { travel: 0.88, pace: 0.82, burst: 1,  maxWords: 2,  note: 'Expert — bigger bursts, up to 10 words' },
+    insane: { travel: 0.78, pace: 0.68, burst: 2,  maxWords: 4,  note: 'Insane — relentless bursts, up to 12 words' }
   };
 
   const SCORE_PER_LETTER = 1;
@@ -25,10 +27,15 @@
   const STREAK_BONUS = 10;
   const BLAST_COST = 100;
   const BLAST_ZONE = 0.4; // blast reaches words in the lower 60% of the field
-  const LEVEL_QUOTAS = [8, 9, 10, 11, 10, 11, 12, 13, 14, 15, 16, 18];
-  const ENDLESS_QUOTA_START = 18;
-  const ENDLESS_QUOTA_END = 22;
+  const LEVEL_QUOTAS = [8, 9, 10, 11, 11, 12, 13, 14, 15, 16, 17, 20];
+  const LEVEL_BURSTS = [1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4];
+  const ENDLESS_QUOTA_START = 20;
+  const ENDLESS_QUOTA_END = 24;
+  const MAX_BURST = 5;
+  const MAX_STACK = 12;
   const WORD_START_Y = -8;
+  const SPAWN_ROW_STEP = 64;
+  const SPAWN_ROWS = 4;
   const COUNTDOWN_STEP = 0.64;
   const GO_DURATION = 0.58;
   const LEVEL_BANNER_TIME = 1.7;
@@ -119,6 +126,9 @@
     nextWordId: 1,
     wordBag: [],
     bonusBag: [],
+    usedWords: new Set(),
+    usedBonus: new Set(),
+    endlessBag: [],
     lastWord: '',
     lastKeyHandledAt: -1,
     endBonus: 0,
@@ -200,17 +210,20 @@
     const shortScale = Math.min(extra, 12) / 12;
     const longScale = Math.min(extra, 24) / 24;
     const diff = DIFFICULTY[G.difficulty] || DIFFICULTY.normal;
+    const extraBurst = extra > 0 ? (extra >= 9 ? 2 : (extra >= 4 ? 1 : 0)) : 0;
+    const extraStack = extra > 0 ? Math.min(2, Math.floor(extra / 5) + 1) : 0;
     return {
       tier: tier,
       name: endless ? 'Endless' : LEVELS[tier].name,
       quota: endless
         ? Math.round(lerp(ENDLESS_QUOTA_START, ENDLESS_QUOTA_END, longScale))
         : (LEVEL_QUOTAS[tier] || 8 + Math.floor(tier / 2)),
-      // Long, forgiving falls (like the original) paired with a per-letter spawn gap.
-      travel: lerp(20.0, 11.0, f) * (endless ? lerp(1, 0.86, shortScale) : 1) * diff.travel,
-      perChar: Math.max(0.26, lerp(0.62, 0.35, f) * (endless ? lerp(1, 0.86, longScale) : 1)) * diff.pace,
-      minGap: Math.max(0.72, lerp(1.15, 0.85, f)) * diff.pace,
-      maxWords: Math.max(2, Math.min(6, Math.round(lerp(2, 5, f)) + diff.maxWords))
+      // Each burst is a wave; the pause after it scales with the wave's total letters.
+      burst: clamp((LEVEL_BURSTS[tier] || 1) + diff.burst + extraBurst, 1, MAX_BURST),
+      maxWords: clamp(Math.round(lerp(3, 8, f)) + diff.maxWords + extraStack, 2, MAX_STACK),
+      travel: lerp(20.0, 13.5, f) * (endless ? lerp(1, 0.82, shortScale) : 1) * diff.travel,
+      perChar: Math.max(0.24, lerp(0.62, 0.32, f) * (endless ? lerp(1, 0.86, longScale) : 1)) * diff.pace,
+      minGap: Math.max(0.5, lerp(1.05, 0.6, f)) * diff.pace
     };
   }
 
@@ -271,12 +284,19 @@
     if (withSound !== false) sfx('click');
   }
 
+  function updateDifficultyNote() {
+    const note = $('difficultyNote');
+    const diff = DIFFICULTY[G.difficulty] || DIFFICULTY.normal;
+    if (note) note.textContent = diff.note;
+  }
+
   function loadPrefs() {
     const prefs = loadJSON(PREFS_KEY, {}) || {};
     if (HEROES.indexOf(prefs.hero) !== -1) G.hero = prefs.hero;
     if (DIFFICULTY[prefs.difficulty]) G.difficulty = prefs.difficulty;
     const select = $('difficultySelect');
     select.value = G.difficulty;
+    updateDifficultyNote();
   }
 
   /* ───────────── Field measurement ───────────── */
@@ -309,11 +329,36 @@
   }
 
   /* ───────────── Word lifecycle ───────────── */
-  function drawWord(bonus) {
-    if (bonus && BONUS_WORDS.length) {
-      if (!G.bonusBag.length) G.bonusBag = shuffleInPlace(BONUS_WORDS.slice());
-      return G.bonusBag.pop();
+  function takeFromBag(bag, used, pool) {
+    if (!bag.length) {
+      let fresh = [];
+      for (let i = 0; i < pool.length; i++) if (!used.has(pool[i])) fresh.push(pool[i]);
+      if (!fresh.length) { used.clear(); fresh = pool.slice(); }
+      bag.push.apply(bag, shuffleInPlace(fresh));
     }
+    const word = bag.pop();
+    used.add(word);
+    return word;
+  }
+
+  function drawWord(bonus) {
+    if (bonus && BONUS_WORDS.length) return takeFromBag(G.bonusBag, G.usedBonus, BONUS_WORDS);
+
+    if (G.level > TOTAL_LEVELS) {
+      // Endless uses a persistent bag from the upper levels, skipping every word already seen this run.
+      if (!G.endlessBag.length) {
+        let pool = [];
+        const firstTier = Math.max(0, Math.min(TOTAL_LEVELS - 1, 5));
+        for (let t = firstTier; t < TOTAL_LEVELS; t++) pool = pool.concat(LEVELS[t].words);
+        let fresh = pool.filter(function (word) { return !G.usedWords.has(word); });
+        if (!fresh.length) { G.usedWords.clear(); fresh = pool; }
+        G.endlessBag = shuffleInPlace(fresh.slice());
+      }
+      const endlessWord = G.endlessBag.pop();
+      G.usedWords.add(endlessWord);
+      return endlessWord;
+    }
+
     const tier = Math.min(G.level, TOTAL_LEVELS) - 1;
     if (!G.wordBag.length) {
       G.wordBag = shuffleInPlace(LEVELS[tier].words.slice());
@@ -322,6 +367,7 @@
       }
     }
     const word = G.wordBag.pop();
+    if (word) G.usedWords.add(word);
     G.lastWord = word;
     return word;
   }
@@ -357,11 +403,51 @@
     return pill;
   }
 
-  function spawnWord(p) {
-    if (G.cleared + G.words.length >= G.quota) return p.minGap;
+  // Rough padded overlap area used to keep a whole wave visible when it stacks.
+  function spawnOverlapArea(x, y, w) {
+    const top = y - (w.bonus ? 17 : 0);
+    const fullH = w.height + (w.bonus ? 17 : 0);
+    const ax1 = x, ax2 = x + w.width + 10, ay1 = top, ay2 = top + fullH + 8;
+    let area = 0;
+    for (let i = 0; i < G.words.length; i++) {
+      const o = G.words[i];
+      const oTop = o.y - (o.bonus ? 17 : 0);
+      const oH = o.height + (o.bonus ? 17 : 0);
+      const ox = Math.min(ax2, o.x + o.width + 10) - Math.max(ax1, o.x);
+      const oy = Math.min(ay2, oTop + oH + 8) - Math.max(ay1, oTop);
+      if (ox > 0 && oy > 0) area += ox * oy;
+    }
+    return area;
+  }
+
+  // Fill the top row first, then lower rows: a wave stacks clearly without hiding any word.
+  function findSpawnSpot(w, maxX, burstIndex) {
+    const spots = [0.5, 0.12, 0.88, 0.3, 0.7, 0.02, 0.98, 0.2, 0.8, 0.4, 0.6];
+    // Extra rows are allowed when a large wave needs them, but never right on top of the hero.
+    const maxY = Math.max(
+      WORD_START_Y + (SPAWN_ROWS - 1) * SPAWN_ROW_STEP,
+      Math.min(G.fieldH * 0.5, G.hitY - 150)
+    );
+    let best = null;
+    for (let y = WORD_START_Y; y <= maxY; y += SPAWN_ROW_STEP) {
+      for (let i = 0; i < spots.length; i++) {
+        const frac = clamp(spots[i] + (Math.random() - 0.5) * 0.1, 0, 1);
+        const cand = 8 + frac * maxX;
+        const area = spawnOverlapArea(cand, y, w);
+        if (area === 0) return { x: cand, y: y };
+        if (!best || area < best.area) best = { x: cand, y: y, area: area };
+      }
+    }
+    if (best) return { x: best.x, y: best.y };
+    return { x: 8 + Math.random() * maxX, y: WORD_START_Y + Math.min(SPAWN_ROWS - 1, burstIndex) * SPAWN_ROW_STEP };
+  }
+
+  function spawnWord(p, burstIndex, waveTravel) {
+    if (G.cleared + G.words.length >= G.quota) return 0;
 
     const bonus = G.totalSpawned + 1 >= G.nextBonusAt;
     const word = drawWord(bonus);
+    if (!word) return 0;
 
     const w = {
       id: G.nextWordId++,
@@ -374,7 +460,7 @@
       width: 0, height: 0,
       speed: 0,
       age: 0,
-      wobbleAmp: 6 + Math.random() * 15,
+      wobbleAmp: 4 + Math.random() * 7,
       wobbleSpeed: 0.65 + Math.random() * 0.7,
       phase: Math.random() * Math.PI * 2,
       chars: [],
@@ -389,37 +475,43 @@
     w.height = w.el.offsetHeight;
 
     const maxX = Math.max(1, G.fieldW - w.width - 16);
-    w.baseX = 8 + Math.random() * maxX;
-    for (let attempt = 0; attempt < 9; attempt++) {
-      const cand = 8 + Math.random() * maxX;
-      let crowded = false;
-      for (let i = 0; i < G.words.length; i++) {
-        const o = G.words[i];
-        if (o.y < 150 && Math.abs((cand + w.width / 2) - (o.baseX + o.width / 2)) < (w.width + o.width) / 2 + 14) {
-          crowded = true;
-          break;
-        }
-      }
-      if (!crowded) { w.baseX = cand; break; }
-    }
+    const spot = findSpawnSpot(w, maxX, burstIndex);
+    w.baseX = spot.x;
+    w.x = spot.x;
+    w.y = spot.y;
 
-    const travel = p.travel * (bonus ? 1.24 : 1) * (0.94 + Math.random() * 0.12);
-    w.speed = Math.max(1, (G.hitY - WORD_START_Y) / travel);
-    w.x = w.baseX;
+    // Every word in a wave shares one fall speed, so the stacked formation stays readable all the way down.
+    w.speed = Math.max(1, (G.hitY - WORD_START_Y) / Math.max(0.5, waveTravel));
 
     G.words.push(w);
     G.spawnedThisLevel++;
     G.totalSpawned++;
-    if (bonus) G.nextBonusAt = G.totalSpawned + 5 + Math.floor(Math.random() * 3);
+    if (bonus) G.nextBonusAt = G.totalSpawned + 6 + Math.floor(Math.random() * 3);
     positionWord(w);
+    return word.length;
+  }
 
-    const jitter = bonus ? 1.04 : 0.94 + Math.random() * 0.12;
-    return Math.max(p.minGap, word.length * p.perChar * jitter);
+  function spawnWave(p) {
+    const count = Math.max(0, Math.min(p.burst, G.quota - G.cleared - G.words.length, p.maxWords - G.words.length));
+    if (!count) return 0.25;
+
+    let letters = 0;
+    let spawned = 0;
+    const waveTravel = p.travel * (0.94 + Math.random() * 0.12);
+    for (let i = 0; i < count; i++) {
+      const len = spawnWord(p, i, waveTravel);
+      if (!len) break;
+      letters += len;
+      spawned++;
+    }
+    if (!spawned) return 0.25;
+    const jitter = 0.95 + Math.random() * 0.1;
+    return Math.max(p.minGap, letters * p.perChar * jitter);
   }
 
   function positionWord(w) {
     const t = clamp(w.y / Math.max(1, G.hitY), 0, 1);
-    const drift = (G.heroX - w.width / 2 - w.baseX) * 0.12 * t;
+    const drift = (G.heroX - w.width / 2 - w.baseX) * 0.08 * t;
     const sway = Math.sin(w.age * w.wobbleSpeed + w.phase) * w.wobbleAmp * (0.45 + 0.55 * t);
     w.x = clamp(w.baseX + drift + sway, 8, Math.max(8, G.fieldW - w.width - 8));
     w.el.style.transform = 'translate3d(' + w.x.toFixed(1) + 'px, ' + w.y.toFixed(1) + 'px, 0)';
@@ -603,7 +695,8 @@
     }
     const half = 58;
     el.style.left = clamp(x, half, Math.max(half, G.fieldW - half)).toFixed(1) + 'px';
-    el.style.top = clamp(y, 46, Math.max(46, G.fieldH - 66)).toFixed(1) + 'px';
+    // Keep the whole "+points" float inside the field even when the word dies near the top edge.
+    el.style.top = clamp(y - 4, 84, Math.max(84, G.fieldH - 70)).toFixed(1) + 'px';
     fxLayer.appendChild(el);
     window.setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 1050);
   }
@@ -860,6 +953,9 @@
     G.nextWordId = 1;
     G.wordBag = [];
     G.bonusBag = [];
+    G.usedWords.clear();
+    G.usedBonus.clear();
+    G.endlessBag = [];
     G.lastWord = '';
     G.lastKeyHandledAt = -1;
     G.endBonus = 0;
@@ -928,7 +1024,7 @@
     const hasRoom = G.words.length < p.maxWords;
     const needsWords = G.cleared + G.words.length < G.quota;
     if (G.spawnTimer >= G.nextGap && hasRoom && needsWords) {
-      G.nextGap = spawnWord(p);
+      G.nextGap = spawnWave(p);
       G.spawnTimer = 0;
     }
 
@@ -1199,6 +1295,7 @@
       if (!DIFFICULTY[val]) return;
       G.difficulty = val;
       savePrefs();
+      updateDifficultyNote();
       sfx('click');
     });
 
